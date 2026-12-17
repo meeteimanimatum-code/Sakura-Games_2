@@ -645,6 +645,13 @@
       animation: fadeIn 200ms ease forwards;
     }
 
+    .login-backdrop {
+      z-index: 200;
+      background: var(--bg-base);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
     @keyframes fadeIn {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -953,7 +960,7 @@
   <!-- =========================================================================
        HOMEPAGE VIEW
        ========================================================================= -->
-  <div id="homeView" class="view active">
+  <div id="homeView" class="view">
     <header class="site-header">
       <div class="header-inner">
         <div class="brand-lockup">
@@ -1096,6 +1103,48 @@
   <!-- =========================================================================
        WELCOME / EDIT PROFILE MODAL
        ========================================================================= -->
+  <div class="modal-backdrop login-backdrop open" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
+    <div class="modal-card">
+      <div class="welcome-brand">
+        <div class="sakura-emblem" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5C13.6 5.4 13.6 8.6 12 11C10.4 8.6 10.4 5.4 12 2.5Z" fill="#C4637B"/>
+            <path d="M21 9.2C18.7 11.7 15.6 12.6 12.8 11.8C14.7 9.6 17.7 8.4 21 9.2Z" fill="#D98297"/>
+            <path d="M17.6 19.8C14.4 18.6 12.6 16 12.4 13C15.1 14.1 17.1 16.5 17.6 19.8Z" fill="#E396A8"/>
+            <path d="M6.4 19.8C6.9 16.5 8.9 14.1 11.6 13C11.4 16 9.6 18.6 6.4 19.8Z" fill="#D98297"/>
+            <path d="M3 9.2C6.3 8.4 9.3 9.6 11.2 11.8C8.4 12.6 5.3 11.7 3 9.2Z" fill="#E396A8"/>
+            <circle cx="12" cy="12" r="1.8" fill="#FAF7F6"/>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <span class="brand-name" style="font-size:1rem;">Sakura Games</span>
+          <span class="brand-feat">feat. Opera Store</span>
+        </div>
+      </div>
+
+      <h2 class="modal-title" id="loginModalTitle">Sign In</h2>
+      <p class="modal-subtitle">Enter your username and password to continue.</p>
+
+      <form id="loginForm" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="loginUsernameInput">Username</label>
+          <input class="text-input" id="loginUsernameInput" type="text" placeholder="Enter username" autocomplete="username" spellcheck="false" required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="loginPasswordInput">Password</label>
+          <input class="text-input" id="loginPasswordInput" type="password" placeholder="Enter password" autocomplete="current-password" required />
+        </div>
+
+        <div class="form-error" id="loginError" role="alert" aria-live="polite"></div>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn-primary" id="loginSubmitBtn">Login</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
     <div class="modal-card">
       <div class="welcome-brand">
@@ -1989,9 +2038,60 @@
         });
       }
 
-      // Start background music on first user gesture anywhere if already onboarded
+      /* =======================================================================
+         6.5 LOGIN GATE
+         ======================================================================= */
+      const AUTH_PAIRS = [
+        { username: 'opera@2023', code: 'mulan123' },
+        { username: 'sakura@2026', code: 'mani123' }
+      ];
+      let isAuthenticated = false;
+
+      const loginModalEl = document.getElementById('loginModal');
+      const loginFormEl = document.getElementById('loginForm');
+      const loginUsernameInputEl = document.getElementById('loginUsernameInput');
+      const loginPasswordInputEl = document.getElementById('loginPasswordInput');
+      const loginErrorEl = document.getElementById('loginError');
+
+      if (loginFormEl) {
+        loginFormEl.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const username = loginUsernameInputEl.value.trim();
+          const password = loginPasswordInputEl.value;
+          const isValid = AUTH_PAIRS.some(
+            (pair) => pair.username === username && pair.code === password
+          );
+
+          if (!isValid) {
+            loginErrorEl.textContent = 'Invalid username or password. Please try again.';
+            loginPasswordInputEl.value = '';
+            if (username) {
+              loginPasswordInputEl.focus();
+            } else {
+              loginUsernameInputEl.focus();
+            }
+            return;
+          }
+
+          isAuthenticated = true;
+          loginErrorEl.textContent = '';
+          loginUsernameInputEl.value = '';
+          loginPasswordInputEl.value = '';
+          loginModalEl.classList.remove('open');
+          els.homeView.classList.add('active');
+          SakuraAudio.playClick();
+          if (state.profile && state.musicEnabled && !state.musicStarted) {
+            SakuraAudio.startMusicIfAllowed();
+          }
+          if (!state.profile) {
+            openProfileModal(true);
+          }
+        });
+      }
+
+      // Start background music on first user gesture anywhere if already authenticated & onboarded
       document.addEventListener('pointerdown', () => {
-        if (state.profile && state.musicEnabled && !state.musicStarted) {
+        if (isAuthenticated && state.profile && state.musicEnabled && !state.musicStarted) {
           SakuraAudio.startMusicIfAllowed();
         }
       }, { once: true });
@@ -2008,8 +2108,8 @@
       renderGamesGrid();
       updateFreezeUI();
 
-      if (!state.profile) {
-        openProfileModal(true);
+      if (loginUsernameInputEl) {
+        setTimeout(() => loginUsernameInputEl.focus(), 60);
       }
     })();
   </script>
